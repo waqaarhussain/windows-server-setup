@@ -24,7 +24,7 @@ if ($env:VpsBootstrapTestFailure -eq '1') { exit 17 }
     $env:VpsBootstrapTestOutput = $output
     $env:VpsBootstrapTestFailure = '0'
     $invoke = "Invoke-SetupWorker -Stage '$($stage.Replace("'","''"))' -LicensePath '$($license.Replace("'","''"))'"
-    $payload = '$ErrorActionPreference = ''Stop'';' + $function.Extent.Text + "`n" + $invoke + "`n(Get-ExecutionPolicy -Scope Process) | Set-Content -LiteralPath '$($policyOutput.Replace("'","''"))'"
+    $payload = '$ErrorActionPreference = ''Stop''; $ProgressPreference = ''SilentlyContinue'';' + $function.Extent.Text + "`n" + $invoke + "`n(Get-ExecutionPolicy -Scope Process) | Set-Content -LiteralPath '$($policyOutput.Replace("'","''"))'"
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($payload))
     & $exe -NoProfile -ExecutionPolicy Restricted -EncodedCommand $encoded
     if ($LASTEXITCODE -ne 0) { throw 'Short bootstrap failed under Restricted execution policy.' }
@@ -38,6 +38,8 @@ if ($env:VpsBootstrapTestFailure -eq '1') { exit 17 }
         $failureExitCode = $LASTEXITCODE
     } finally { $ErrorActionPreference = 'Stop' }
     if ($failureExitCode -eq 0) { throw 'Worker failure was reported as bootstrap success.' }
+    # The expected failing subprocess must not become the CI step's exit status.
+    $global:LASTEXITCODE = 0
     Write-Host 'PASS: in-memory launcher under Restricted policy, process-scoped Bypass, paths with spaces and ampersands, preserved caller policy and failure exit codes.'
 } finally {
     $env:VpsBootstrapTestOutput = $previousOutput
