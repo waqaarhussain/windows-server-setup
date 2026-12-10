@@ -22,6 +22,8 @@ The bootstrap starts the verified setup script in a child Windows PowerShell pro
 | --- | --- |
 | Administrator password | Prompts twice with `*` masking; changes the built-in local Administrator password without requiring the old password. Leave the first prompt blank to keep it |
 | Massgrave | Opens the full interactive menu using Method 1, `irm https://get.activated.win \| iex`; edition conversion and activation are manual |
+| Activation note | Saves `Windows Activate.txt` on the current user Desktop with the Massgrave command and restart instructions |
+| OneDrive | Downloads the current Microsoft x64 installer, verifies its signature and installs silently; keeps an existing same/newer version. Enables Files On-Demand, blocks automatic sign-in and new known-folder backup |
 | Chrome | Installs the stable x64 enterprise MSI from Google and checks its Authenticode signature |
 | WinRAR | Finds the English stable x64 release on RARLAB, checks its signature, installs silently, optionally applies a local licence |
 | IE Enhanced Security | Disables the Administrator and user registry settings |
@@ -32,7 +34,7 @@ The bootstrap starts the verified setup script in a child Windows PowerShell pro
 | Display and sleep | Sets AC/DC display and standby timeouts to never |
 | Start menu | Keeps the app list, disables usage/recent-item preferences and enforces hiding the Recently added section |
 | Start tiles | Applies the empty Server 2022 Start layout policy to the current user |
-| Taskbar | Includes Chrome in the layout; existing order and removing Edge remain manual |
+| Taskbar | Replacement layout includes File Explorer then Chrome; existing user pins may remain |
 | Discovery and sharing | Starts the dependency services and enables both entire firewall groups, including outbound rules, for detected active profiles, including Public |
 | Notifications | Disables the configured toast/app-notification preferences |
 | Chrome defaults | Imports Chrome defaults for new profiles, checks the current HTTP/HTTPS choices, and opens Default apps if an existing user still needs to select Chrome |
@@ -59,7 +61,7 @@ Restore saved optional-service startup types, and restart services that were ori
 & 'C:\ProgramData\WindowsVPSSetup\Restore-OptionalServices.ps1'
 ```
 
-Where the native service and task exist, Storage Sense is enabled **daily** for unused temporary files. Downloads, Recycle Bin and cloud-file dehydration are explicitly excluded. If Storage Sense is absent on the image, setup reports **Fallback configured** and uses scheduled Windows Disk Cleanup; it does not claim the Storage Sense switch was enabled.
+Where the native service and task exist, Storage Sense is enabled **daily** for unused temporary files. Unused OneDrive/cloud-backed files are made online-only after **one day of inactivity**, at the next daily Storage Sense run. This is not an exact 24-hour timer. Files marked **Always keep on this device** are excluded by Windows. Downloads and Recycle Bin deletion remain disabled. If Storage Sense is absent on the image, setup reports **Fallback configured** and uses scheduled Windows Disk Cleanup; it explicitly warns that automatic one-day OneDrive cleanup is unavailable. Disk Cleanup handles update/temp files only; use OneDrive **Free up space** manually in that case.
 
 The separate **WindowsVPSSetup-StorageCleanup** task runs as SYSTEM at **03:30 local time**, or when next available. It uses a dedicated Disk Cleanup profile, selecting only installed handlers for **Windows Update Cleanup, Temporary Files, Temporary Setup Files and Delivery Optimization Files**, and starts Windows' existing component-cleanup task if it is ready. It skips its run when a servicing restart is pending, known servicing processes are running, Windows Update is busy, or update state cannot be read. Windows decides which files are eligible; the task does not wipe all downloaded updates immediately. Storage Sense has its own native cadence.
 
@@ -85,9 +87,21 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -SkipWinRA
 
 Skipping the download still allows an automatically detected local licence. Without a supplied file, WinRAR installs normally and an existing installed licence is left alone. Licence and certificate files remain excluded by `.gitignore`; do not force-add them.
 
+## OneDrive and taskbar
+
+The layout previously used `PinListPlacement="Replace"` with only Chrome, which removed the default File Explorer pin after sign-in. It now explicitly includes `Microsoft.Windows.Explorer` followed by Chrome. Sign out and back in, or reboot, after rerunning setup. Existing user-added pins may remain; this does not reset the entire user taskbar.
+
+OneDrive uses the current x64 installer linked by Microsoft, verifies the Microsoft Authenticode signature, and runs `/allusers /silent` where installation is needed. A same/newer installed client is kept. Setup does not sign in, unlink existing accounts, or move files. Automatic account configuration is blocked for personal and work credentials. Existing signed-in accounts are preserved. OneDrive's regular updates remain enabled.
+
+Files On-Demand is enabled with the Windows Cloud Files Filter Driver set to automatic startup. New Desktop/Documents/Pictures backup is blocked; existing backups and existing pinned files are not undone. New cloud files appear online-only after you sign in manually. Opening a file downloads it temporarily, and files placed into the sync folder can upload. The sync client cannot promise zero disk use or permanent connectivity. Where Storage Sense is available, daily cleanup returns unused, unpinned cloud-backed files to online-only after one day without opening them. Cloud copies are retained. Domain policy can override local settings.
+
+References: [Microsoft x64 OneDrive download](https://support.microsoft.com/en-us/onedrive/choose-between-the-64-bit-32-bit-and-arm-version-of-onedrive), [OneDrive policies](https://learn.microsoft.com/en-us/sharepoint/use-group-policy), [Storage Sense cloud dehydration policy](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-storage#configstoragesensecloudcontentdehydrationthreshold).
+
 ## Administrator password and manual activation
 
 At the start of setup, enter a new password twice. Windows PowerShell displays `*` for each character. The built-in local Administrator is identified by its SID ending in `-500`, so renaming the account does not break this step. The current provider password is not needed. Password confirmation is case-sensitive. A mismatch or Windows password-policy rejection allows up to three attempts. Blank input at the first prompt skips the change. Domain controllers are excluded. No password is printed, stored in a file, passed on a command line or exported in results. Use the new password for your next RDP login.
+
+Setup also writes **Windows Activate.txt** on the current user Desktop. It contains `irm https://get.activated.win | iex` and instructions to reopen the menu after a reboot. This is a text file for Notepad.
 
 At the end, a separate interactive Windows PowerShell window runs the complete Massgrave menu using the documented Method 1. Setup launches the window and reports **Needs your action**; this is not a claim that the download succeeded or Windows was activated. No activation method or edition change is selected automatically. The separate window remains available after setup finishes.
 

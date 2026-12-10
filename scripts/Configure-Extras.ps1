@@ -18,6 +18,35 @@ function Dword([string]$Path, [string]$Name, [int]$Value) {
     }
 }
 
+function Set-VpsOneDrivePreferences {
+    $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\OneDrive'
+    # Remove local policies that would override the request to prevent folder backup.
+    foreach ($name in @('KFMOptInWithWizard','KFMSilentOptIn')) {
+        Remove-ItemProperty -LiteralPath $policy -Name $name -ErrorAction SilentlyContinue
+    }
+    Dword $policy 'FilesOnDemandEnabled' 1
+    Dword $policy 'DehydrateSyncedTeamSites' 1
+    Dword $policy 'KFMBlockOptIn' 1
+    Dword $policy 'SilentAccountConfig' 0
+    Dword $policy 'DisableAutoConfig' 3
+    # Files On-Demand needs the Windows Cloud Files Filter Driver.
+    $driver = 'HKLM:\SYSTEM\CurrentControlSet\Services\CldFlt'
+    if (-not (Test-Path -LiteralPath $driver)) { throw 'Windows Cloud Files Filter Driver is missing; Files On-Demand cannot be configured.' }
+    Dword $driver 'Start' 2
+    Write-Host 'OneDrive Files On-Demand enabled; automatic sign-in and new Desktop/Documents/Pictures backup blocked. Restart Windows to apply the cloud driver setting if needed.'
+}
+
+function Get-VpsStorageSensePolicyValues {
+    @{
+        AllowStorageSenseGlobal=1
+        AllowStorageSenseTemporaryFilesCleanup=1
+        ConfigStorageSenseGlobalCadence=1
+        ConfigStorageSenseDownloadsCleanupThreshold=0
+        ConfigStorageSenseRecycleBinCleanupThreshold=0
+        ConfigStorageSenseCloudContentDehydrationThreshold=1
+    }
+}
+
 function Get-VpsFirewallProfileNames([object[]]$Connections) {
     @($Connections | ForEach-Object {
         switch ($_.NetworkCategory.ToString()) {
@@ -176,14 +205,7 @@ function Enable-VpsStorageCleanup([string]$Root, [string]$SourceDirectory) {
     $storageAvailable = [bool]($storageService -and $storageTask.Count -gt 0)
     if ($storageAvailable) {
         $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\StorageSense'
-        $values = @{
-            AllowStorageSenseGlobal=1
-            AllowStorageSenseTemporaryFilesCleanup=1
-            ConfigStorageSenseGlobalCadence=1
-            ConfigStorageSenseDownloadsCleanupThreshold=0
-            ConfigStorageSenseRecycleBinCleanupThreshold=0
-            ConfigStorageSenseCloudContentDehydrationThreshold=0
-        }
+        $values = Get-VpsStorageSensePolicyValues
         Ensure-SetupRegistryKey -Path $policy
         foreach ($entry in $values.GetEnumerator()) {
             New-ItemProperty -Path $policy -Name $entry.Key -Value $entry.Value -PropertyType DWord -Force | Out-Null
@@ -191,9 +213,9 @@ function Enable-VpsStorageCleanup([string]$Root, [string]$SourceDirectory) {
         }
         if ($storageService.StartType -eq 'Disabled') { Set-Service -Name StorSvc -StartupType Manual }
         $storageTask | Enable-ScheduledTask | Out-Null
-        Write-Host 'Storage Sense enabled daily for unused temporary files. Downloads, Recycle Bin and cloud files excluded.'
+        Write-Host 'Storage Sense enabled daily; unused OneDrive/cloud-backed files return to online-only after one day of inactivity when Storage Sense next runs. Downloads and Recycle Bin excluded. Files marked Always keep on this device are excluded by Windows.'
     } else {
-        Write-Warning 'Storage Sense service/task unavailable on this image. Scheduled Windows Disk Cleanup is configured instead; no Storage Sense success is claimed.'
+        Write-Warning 'Storage Sense service/task unavailable on this image. Windows Disk Cleanup covers update/temp files only; automatic one-day OneDrive online-only cleanup is unavailable. Use OneDrive Free up space manually.'
     }
 
     if (-not (Test-Path "$env:windir\System32\cleanmgr.exe")) { throw 'Windows Disk Cleanup is unavailable.' }

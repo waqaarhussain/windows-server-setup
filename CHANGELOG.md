@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0, 2026-12-10
+
+- Include File Explorer explicitly in the replacement taskbar layout alongside Chrome so it is not removed after sign-in.
+- Save Windows Activate.txt on the current user Desktop with the Massgrave command and restart instructions.
+- Install the current Microsoft-signed x64 OneDrive client silently, retaining an existing same/newer version. Enable Files On-Demand, prevent automatic sign-in and new known-folder backup, and configure the cloud filter driver.
+- Add OneDrive/cloud content to daily Storage Sense with a one-day inactivity threshold. Keep Downloads/Recycle Bin deletion disabled and report when the native service/task is unavailable; Disk Cleanup does not cover cloud dehydration.
+- Validate layout pins, note contents, cleanup scope and OneDrive installation/preferences using harmless fixtures and mocked settings.
+
 ## 0.3.1, 2026-12-10
 
 - Use the short `irm ... | iex` install command in the README.

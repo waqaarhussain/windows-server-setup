@@ -56,6 +56,56 @@ function Set-VpsAdministratorPassword {
     throw 'Administrator password was not changed after three attempts.'
 }
 
+function Install-VpsOneDrive([string]$WorkDirectory) {
+    $installer = Join-Path $WorkDirectory 'OneDriveSetup.exe'
+    DownloadSigned 'https://go.microsoft.com/fwlink/?linkid=844652' $installer 'O=Microsoft Corporation'
+    $candidates = @(
+        (Join-Path $env:ProgramFiles 'Microsoft OneDrive\OneDrive.exe'),
+        (Join-Path ${env:ProgramFiles(x86)} 'Microsoft OneDrive\OneDrive.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Microsoft\OneDrive\OneDrive.exe')
+    )
+    $targetVersion = $null
+    $targetText = [regex]::Match((Get-Item -LiteralPath $installer).VersionInfo.FileVersion, '\d+\.\d+\.\d+\.\d+').Value
+    if ([version]::TryParse($targetText, [ref]$targetVersion)) {
+        foreach ($candidate in $candidates) {
+            if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+            $installedVersion = $null
+            $installedText = [regex]::Match((Get-Item -LiteralPath $candidate).VersionInfo.FileVersion, '\d+\.\d+\.\d+\.\d+').Value
+            if ([version]::TryParse($installedText, [ref]$installedVersion) -and $installedVersion -ge $targetVersion) {
+                Write-Host "OneDrive $installedVersion is already installed; Microsoft download is $targetVersion. Existing installation kept."
+                return
+            }
+        }
+    }
+    MustExitZero $installer @('/allusers','/silent') @(0,3010)
+    if (@($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }).Count -eq 0) {
+        throw 'OneDrive installer finished but OneDrive.exe was not found.'
+    }
+    Write-Host 'OneDrive installed from Microsoft. No sign-in was performed by setup.'
+}
+
+function Write-VpsActivationNote([string]$DesktopPath = [Environment]::GetFolderPath('Desktop')) {
+    if (-not $DesktopPath) { throw 'Could not find the current user Desktop.' }
+    New-Item -ItemType Directory -Path $DesktopPath -Force | Out-Null
+    $path = Join-Path $DesktopPath 'Windows Activate.txt'
+    $content = @'
+Windows Activate
+
+Open Windows PowerShell as Administrator and paste:
+
+irm https://get.activated.win | iex
+
+Website: https://massgrave.dev/
+
+If Windows Server is Evaluation, choose Change Windows Edition first.
+Complete any requested restart, then run the command again for activation.
+Ohook is for Office, not Windows Server.
+'@
+    [IO.File]::WriteAllText($path, $content, (New-Object Text.UTF8Encoding($false)))
+    if ([IO.File]::ReadAllText($path) -cne $content) { throw 'Activation note verification failed.' }
+    return $path
+}
+
 function Open-VpsActivationMenu {
     # Run the documented Method 1 in its own interactive console. No activation switches.
     # The setup transcript and temporary package are independent of this process.

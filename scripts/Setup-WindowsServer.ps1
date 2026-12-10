@@ -59,6 +59,10 @@ try {
         $script:stepNotes = $state.Notes
         Write-Host $state.Notes
     } 'Local Administrator password changed. Use the new password next time you connect.'
+    Step '0a. Save Windows activation command on Desktop' {
+        $note = Write-VpsActivationNote
+        Write-Host "Activation command saved: $note"
+    } 'Windows Activate.txt saved on your Desktop with the Massgrave command for use after a restart.'
     Step '1. Chrome Stable (English)' {
         $file = Join-Path $workDir 'chrome.msi'
         DownloadSigned 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi' $file 'Google'
@@ -87,6 +91,10 @@ try {
             Write-Host 'No local licence supplied. WinRAR installed; any existing licence is preserved.' -ForegroundColor Yellow
         }
     } 'WinRAR installed; any supplied licence copied and checked.'
+    Step '2a. OneDrive with online-only defaults and manual sign-in' {
+        Set-VpsOneDrivePreferences
+        Install-VpsOneDrive -WorkDirectory $workDir
+    } 'OneDrive installed or already up to date; Files On-Demand enabled, automatic sign-in and new folder backup blocked.'
     Step '3. Disable IE Enhanced Security Configuration (Server)' {
         foreach ($part in @('{A509B1A7-37EF-4b3f-8CFC-4F3A74704073}','{A509B1A8-37EF-4b3f-8CFC-4F3A74704073}')) {
             $key = "HKLM:\SOFTWARE\Microsoft\Active Setup\Installed Components\$part"
@@ -162,6 +170,7 @@ try {
   <CustomTaskbarLayoutCollection PinListPlacement="Replace">
     <defaultlayout:TaskbarLayout>
       <taskbar:TaskbarPinList>
+        <taskbar:DesktopApp DesktopApplicationID="Microsoft.Windows.Explorer" />
         <taskbar:DesktopApp DesktopApplicationLinkPath="%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\Google Chrome.lnk" />
       </taskbar:TaskbarPinList>
     </defaultlayout:TaskbarLayout>
@@ -175,11 +184,10 @@ try {
         New-ItemProperty -Path $policy -Name StartLayoutFile -Value $layout -PropertyType String -Force | Out-Null
         Dword $policy 'LockedStartLayout' 1
     } 'Empty Start tile layout saved; sign out and back in to apply it.'
-    Step '11-12. Chrome in layout; taskbar order and Edge cleanup are manual' {
-        # The layout policy above includes Chrome. Windows may retain existing user pins,
-        # so never claim that Chrome is first or that Edge is removed automatically.
-        Write-Host 'Chrome included in layout. Existing user pins/order are not changed forcibly.' -ForegroundColor Yellow
-    } 'Chrome added to the taskbar layout; icon order and removing Edge still need manual changes.'
+    Step '11-12. File Explorer and Chrome taskbar layout' {
+        if (-not (Test-Path -LiteralPath (Join-Path $root 'Layout.xml'))) { throw 'Taskbar layout was not created.' }
+        Write-Host 'File Explorer and Chrome included in the taskbar layout. Sign out and back in to apply it; existing user pins may remain.' -ForegroundColor Yellow
+    } 'File Explorer and Chrome included in the taskbar layout; sign out and back in to apply it.'
     Step '13. Network discovery and file/printer sharing for active network profiles' {
         Enable-VpsNetworkSharing
     } 'Network discovery and file/printer sharing enabled for active network profiles.'
@@ -203,11 +211,11 @@ try {
         $state = Enable-VpsStorageCleanup -Root $root -SourceDirectory $PSScriptRoot
         if (-not $state.StorageSenseAvailable) {
             $script:stepResult = 'Fallback configured'
-            $script:stepNotes = 'Storage Sense unavailable; daily Windows Disk Cleanup configured.'
+            $script:stepNotes = 'Daily Windows Disk Cleanup configured. Storage Sense unavailable on this image: automatic one-day OneDrive online-only cleanup could not be enabled. Use OneDrive Free up space manually.'
         } else {
-            $script:stepNotes = 'Daily Storage Sense enabled; Windows cleanup task at 03:30 local time.'
+            $script:stepNotes = 'Daily Storage Sense enabled; unused OneDrive files return to online-only after one day when it next runs. Windows cleanup task at 03:30 local time.'
         }
-    } 'Daily Storage Sense enabled; Windows update and temporary-file cleanup scheduled for 03:30.'
+    } 'Daily Storage Sense enabled; unused OneDrive files return to online-only after one day on the next run. Windows update/temp cleanup scheduled for 03:30.'
     Step '18. Open Massgrave menu for manual activation' {
         $state = Open-VpsActivationMenu
         $script:stepResult = $state.Status
@@ -225,7 +233,7 @@ try {
     }
     Write-Host "Log: $logPath"
     Write-Host 'Sign out and sign in for Start policy to apply; some settings require reboot.' -ForegroundColor Yellow
-    Write-Host 'The taskbar icon order / unpinning Edge remain manual.' -ForegroundColor Yellow
+    Write-Host 'Taskbar layout includes File Explorer and Chrome; existing user pins may remain.' -ForegroundColor Yellow
     Write-Host 'Sharing includes active Public profiles; existing rule address/port/endpoint filters are preserved.' -ForegroundColor Yellow
     if (@($results | Where-Object { $_.Step -eq '15. Chrome default browser' -and $_.Result -eq 'Needs action' }).Count -gt 0) {
         Write-Host 'ACTION: In Default apps, select Google Chrome under Web browser.' -ForegroundColor Yellow
