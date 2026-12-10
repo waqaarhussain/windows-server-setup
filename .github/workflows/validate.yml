@@ -49,3 +49,6 @@ jobs:
       - name: Validate masked password prompts, summaries and manual activation without changing accounts
         shell: powershell
         run: .\tests\Validate-Completion.ps1
+      - name: Validate short bootstrap under Restricted execution policy using a harmless worker
+        shell: powershell
+        run: .\tests\Validate-Bootstrap.ps1

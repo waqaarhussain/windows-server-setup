@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1, 2026-12-10
+
+- Use the short `irm ... | iex` install command in the README.
+- Launch the verified setup worker in a child Windows PowerShell process with execution-policy Bypass so the short bootstrap works under the default Restricted policy. Preserve worker failure exit codes and the caller policy.
+
 ## 0.3.0, 2026-12-10
 
 - Replace the results table with plain-English completion messages, keeping failures, skipped changes and manual actions explicit.

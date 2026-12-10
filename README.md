@@ -9,12 +9,12 @@ Installs Chrome and WinRAR from their vendors, applies the tested Start layout a
 Open **Windows PowerShell as Administrator** under the Windows account whose desktop you want to configure. Run:
 
 ```powershell
-$f = Join-Path $env:TEMP 'windows-server-install.ps1'; Invoke-WebRequest 'https://raw.githubusercontent.com/waqaarhussain/windows-server-setup/main/install.ps1' -UseBasicParsing -OutFile $f; powershell.exe -NoProfile -ExecutionPolicy Bypass -File $f
+irm https://raw.githubusercontent.com/waqaarhussain/windows-server-setup/main/install.ps1 | iex
 ```
 
 The same command fetches the latest version when rerun. It reapplies the settings and reruns the application installers. It prompts for a new local Administrator password and opens the full Massgrave menu in a separate PowerShell window at the end. Setup does not schedule updates or restart/sign out automatically; actions you choose inside Massgrave may request a restart. Sign out and sign back in afterwards; some preferences can require a reboot.
 
-Execution-policy Bypass applies only to the child PowerShell process. Managed policy can still prevent execution.
+The bootstrap starts the verified setup script in a child Windows PowerShell process with execution-policy Bypass. The current session and saved execution-policy settings are unchanged. Managed policy can still prevent execution.
 
 ## What it configures
 

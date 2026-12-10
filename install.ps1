@@ -14,6 +14,15 @@ function Test-WinRARLicenseFile([string]$Path) {
     return ($content -match '\ARAR registration data\r?\n' -and $content -match '(?m)^UID=[^\r\n]+')
 }
 
+function Invoke-SetupWorker([string]$Stage, [string]$LicensePath) {
+    # The one-line bootstrap runs in memory, but downloaded .ps1 files still need
+    # a process-scoped execution policy. Do not alter the caller's policy.
+    $workerArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Stage 'scripts/Setup-WindowsServer.ps1'))
+    if ($LicensePath) { $workerArgs += @('-WinRARLicensePath', $LicensePath) }
+    & "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe" @workerArgs
+    if ($LASTEXITCODE -ne 0) { throw "Windows Server setup failed with exit code $LASTEXITCODE. Review the summary and log above." }
+}
+
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if ($PSVersionTable.PSEdition -ne 'Desktop' -or -not [Environment]::Is64BitProcess) {
@@ -114,9 +123,7 @@ try {
     foreach ($helper in @('Configure-Extras.ps1','Restore-OptionalServices.ps1')) {
         Copy-Item -LiteralPath (Join-Path $stage "scripts/$helper") -Destination $restoreDir -Force
     }
-    $setupArgs = @{}
-    if ($WinRARLicensePath) { $setupArgs.WinRARLicensePath = $WinRARLicensePath }
-    & (Join-Path $stage 'scripts/Setup-WindowsServer.ps1') @setupArgs
+    Invoke-SetupWorker -Stage $stage -LicensePath $WinRARLicensePath
 } finally {
     Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
 }

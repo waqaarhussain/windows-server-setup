@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "files": {
     "scripts/Complete-Setup.ps1": "e89805e7b7a7e0bb5c15f19aa25cfb3e4d2f5f78207a396d6656bf01a1906ccb",
     "scripts/Configure-Extras.ps1": "ade3783329865ec0fa65be8ff1c8e8beafb30f53ddc6fb99fcf633fdbbb3c90c",
