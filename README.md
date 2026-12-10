@@ -12,7 +12,7 @@ Open **Windows PowerShell as Administrator** under the Windows account whose des
 $f = Join-Path $env:TEMP 'windows-server-install.ps1'; Invoke-WebRequest 'https://raw.githubusercontent.com/waqaarhussain/windows-server-setup/main/install.ps1' -UseBasicParsing -OutFile $f; powershell.exe -NoProfile -ExecutionPolicy Bypass -File $f
 ```
 
-The same command fetches the latest version when rerun. It reapplies the settings and reruns the application installers. It does not schedule updates or restart/sign out automatically. Sign out and sign back in afterwards; some preferences can require a reboot.
+The same command fetches the latest version when rerun. It reapplies the settings and reruns the application installers. It prompts for a new local Administrator password and opens the full Massgrave menu in a separate PowerShell window at the end. Setup does not schedule updates or restart/sign out automatically; actions you choose inside Massgrave may request a restart. Sign out and sign back in afterwards; some preferences can require a reboot.
 
 Execution-policy Bypass applies only to the child PowerShell process. Managed policy can still prevent execution.
 
@@ -20,6 +20,8 @@ Execution-policy Bypass applies only to the child PowerShell process. Managed po
 
 | Item | Behaviour |
 | --- | --- |
+| Administrator password | Prompts twice with `*` masking; changes the built-in local Administrator password without requiring the old password. Leave the first prompt blank to keep it |
+| Massgrave | Opens the full interactive menu using Method 1, `irm https://get.activated.win \| iex`; edition conversion and activation are manual |
 | Chrome | Installs the stable x64 enterprise MSI from Google and checks its Authenticode signature |
 | WinRAR | Finds the English stable x64 release on RARLAB, checks its signature, installs silently, optionally applies a local licence |
 | IE Enhanced Security | Disables the Administrator and user registry settings |
@@ -83,6 +85,20 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -SkipWinRA
 
 Skipping the download still allows an automatically detected local licence. Without a supplied file, WinRAR installs normally and an existing installed licence is left alone. Licence and certificate files remain excluded by `.gitignore`; do not force-add them.
 
+## Administrator password and manual activation
+
+At the start of setup, enter a new password twice. Windows PowerShell displays `*` for each character. The built-in local Administrator is identified by its SID ending in `-500`, so renaming the account does not break this step. The current provider password is not needed. Password confirmation is case-sensitive. A mismatch or Windows password-policy rejection allows up to three attempts. Blank input at the first prompt skips the change. Domain controllers are excluded. No password is printed, stored in a file, passed on a command line or exported in results. Use the new password for your next RDP login.
+
+At the end, a separate interactive Windows PowerShell window runs the complete Massgrave menu using the documented Method 1. Setup launches the window and reports **Needs your action**; this is not a claim that the download succeeded or Windows was activated. No activation method or edition change is selected automatically. The separate window remains available after setup finishes.
+
+If Windows Server is Evaluation, choose **Change Windows Edition** first and follow the menu instructions. Complete any requested reboot before activation. To reopen the menu after reconnecting, without rerunning the full setup:
+
+```powershell
+irm https://get.activated.win | iex
+```
+
+**Ohook activates Office, not Windows Server.** Choose the appropriate Windows option in the menu yourself. The external MAS script is fetched live from its publisher and is outside this repository's checksum manifest. Reference: [Massgrave Method 1](https://github.com/massgravel/massgrave.dev/blob/main/docs/intro.md).
+
 ## Download verification
 
 The online installer resolves `main` to one commit, then downloads the manifest and setup files from that exact commit. It checks SHA-256 before executing setup. Application installers must have valid signatures matching the expected vendor.
@@ -101,7 +117,7 @@ This uses the included setup scripts and checksums. Internet access is still nee
 
 ## Results and layout policy removal
 
-Each setup step records its result. Failures do not stop the remaining steps, but the script throws after the final summary if any step failed. Check `C:\ProgramData\WindowsVPSSetup\Logs` for the transcript and CSV results. “Applied” means the step completed; check the Windows UI after signing in again.
+The final **WHAT WAS DONE** list uses plain English, such as **High Performance power plan set** and **Network discovery and file/printer sharing enabled**. Failures, skipped password changes, manual actions and cleanup fallbacks are labelled separately. Each setup step records its result. Failures do not stop the remaining steps, but the script throws after the final summary if any step failed. Check `C:\ProgramData\WindowsVPSSetup\Logs` for the transcript and CSV results. “Applied” means the step completed; check the Windows UI after signing in again.
 
 To remove the custom Start/taskbar layout policy for the current user:
 
@@ -121,7 +137,7 @@ Relevant Microsoft references: [Invoke-WebRequest](https://learn.microsoft.com/e
 
 Additional references: [Google Chrome default associations](https://support.google.com/chrome/a/answer/7009292?hl=en), [Storage Sense policies](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-storage), [Windows Server Storage Sense troubleshooting](https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/troubleshoot-windows-server-storage-sense), [component cleanup](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/clean-up-the-winsxs-folder).
 
-Registry writes open/create keys without replacing them, and update only the requested values. Regression tests preserve existing values and child keys across repeated writes. This prevents further resets; it cannot reconstruct unrelated settings that an earlier toolkit run may already have removed. Failed steps are also printed in full after the results table.
+Registry writes open/create keys without replacing them, and update only the requested values. Regression tests preserve existing values and child keys across repeated writes. This prevents further resets; it cannot reconstruct unrelated settings that an earlier toolkit run may already have removed. Failed steps are also printed in full after the plain-English summary.
 
 ## Repair sharing only
 

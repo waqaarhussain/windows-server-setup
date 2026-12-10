@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0, 2026-12-10
+
+- Replace the results table with plain-English completion messages, keeping failures, skipped changes and manual actions explicit.
+- Prompt twice for the built-in local Administrator password using asterisk masking; support renamed accounts, blank-to-skip, confirmation retries and Windows password-policy rejection.
+- Open the complete Massgrave Method 1 menu in a separate interactive PowerShell window for manual edition conversion and activation. No activation switches are passed.
+- Add non-destructive regression checks for password handling, truthful summary states and the manual menu launcher; update package checksums.
+
 ## 0.2.3, 2026-11-01
 
 - Remove the blanket LocalSubnet override that fails on Windows logical-endpoint firewall rules.

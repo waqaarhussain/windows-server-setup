@@ -46,3 +46,6 @@ jobs:
       - name: Enable Public sharing while preserving logical endpoint and address filters
         shell: powershell
         run: .\tests\Validate-Sharing.ps1
+      - name: Validate masked password prompts, summaries and manual activation without changing accounts
+        shell: powershell
+        run: .\tests\Validate-Completion.ps1

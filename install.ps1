@@ -60,6 +60,7 @@ try {
     if ($manifest.schemaVersion -ne 1) { throw 'Unsupported installer manifest.' }
     $files = @(
         'scripts/Setup-WindowsServer.ps1',
+        'scripts/Complete-Setup.ps1',
         'scripts/Disable-CustomLayout.ps1',
         'scripts/Configure-Extras.ps1',
         'scripts/Invoke-StorageCleanup.ps1',

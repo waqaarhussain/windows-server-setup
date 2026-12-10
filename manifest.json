@@ -1,11 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "0.2.3",
+  "version": "0.3.0",
   "files": {
+    "scripts/Complete-Setup.ps1": "e89805e7b7a7e0bb5c15f19aa25cfb3e4d2f5f78207a396d6656bf01a1906ccb",
     "scripts/Configure-Extras.ps1": "ade3783329865ec0fa65be8ff1c8e8beafb30f53ddc6fb99fcf633fdbbb3c90c",
     "scripts/Disable-CustomLayout.ps1": "ea2d87bdcc63320556c14e5fab32673a8c37441146aa7127a24221240465f71e",
     "scripts/Invoke-StorageCleanup.ps1": "f70eb430f330a2db78a49384b0d0d930e2721e71e42bcf241ec189ef8103c085",
     "scripts/Restore-OptionalServices.ps1": "59d5e88b7381c28eefc07b723efa86e8a8a35d0af41e2e6d4dd9c5621fd815c4",
-    "scripts/Setup-WindowsServer.ps1": "a21b6cc67d299f85adc9573c6f90ca8f3daea2494720f0bd32d1e4a6cb7df652"
+    "scripts/Setup-WindowsServer.ps1": "d8db0661b29c62d9e4353b368509769f04a3592daac725398000de3530ec0502"
   }
 }

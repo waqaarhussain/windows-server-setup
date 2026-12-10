@@ -8,6 +8,7 @@ param([string]$WinRARLicensePath)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 . (Join-Path $PSScriptRoot 'Configure-Extras.ps1')
+. (Join-Path $PSScriptRoot 'Complete-Setup.ps1')
 
 if ($PSVersionTable.PSEdition -ne 'Desktop' -or -not [Environment]::Is64BitProcess) { throw 'Use 64-bit Windows PowerShell 5.1.' }
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -26,17 +27,17 @@ Start-Transcript -Path $logPath | Out-Null
 $workDir = Join-Path $env:TEMP ('WindowsVPSSetup-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $workDir -Force | Out-Null
 $results = [Collections.Generic.List[object]]::new()
-function Step([string]$name, [scriptblock]$do) {
+function Step([string]$name, [scriptblock]$do, [string]$summary) {
     Write-Host "`n>> $name" -ForegroundColor Cyan
     $script:stepResult = 'Applied'
     $script:stepNotes = 'See log'
     try {
         & $do
-        $results.Add([pscustomobject]@{Step=$name;Result=$script:stepResult;Notes=$script:stepNotes})
+        $results.Add([pscustomobject]@{Step=$name;Result=$script:stepResult;Notes=$script:stepNotes;Summary=$summary})
         $colour = if ($script:stepResult -eq 'Applied') { 'Green' } else { 'Yellow' }
         Write-Host "$($script:stepResult) (check results and UI after sign-in)" -ForegroundColor $colour
     }
-    catch { $results.Add([pscustomobject]@{Step=$name;Result='FAILED';Notes=$_.Exception.Message}); Write-Warning "$name : $($_.Exception.Message)" }
+    catch { $results.Add([pscustomobject]@{Step=$name;Result='FAILED';Notes=$_.Exception.Message;Summary=$summary}); Write-Warning "$name : $($_.Exception.Message)" }
 }
 function DownloadSigned([string]$url,[string]$to,[string]$publisherRegex) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -52,12 +53,18 @@ function MustExitZero([string]$exe,[string[]]$arguments,[int[]]$allowed=@(0)) {
 }
 try {
     Write-Host "Windows VPS Setup | $($os.Caption) ($($os.BuildNumber)) | $env:USERNAME" -ForegroundColor Cyan
+    Step '0. Administrator password' {
+        $state = Set-VpsAdministratorPassword
+        $script:stepResult = $state.Status
+        $script:stepNotes = $state.Notes
+        Write-Host $state.Notes
+    } 'Local Administrator password changed. Use the new password next time you connect.'
     Step '1. Chrome Stable (English)' {
         $file = Join-Path $workDir 'chrome.msi'
         DownloadSigned 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi' $file 'Google'
         MustExitZero 'msiexec.exe' @('/i',"`"$file`"",'/qn','/norestart') @(0,3010)
         if (-not (Test-Path "${env:ProgramFiles}\Google\Chrome\Application\chrome.exe")) { throw 'Chrome executable not found' }
-    }
+    } 'Google Chrome installed.'
     Step '2. WinRAR Stable (English), optional local licence' {
         $html = (Invoke-WebRequest 'https://www.rarlab.com/download.htm' -UseBasicParsing).Content
         $start = $html.IndexOf('English WinRAR and RAR release', [StringComparison]::OrdinalIgnoreCase)
@@ -79,24 +86,24 @@ try {
         } else {
             Write-Host 'No local licence supplied. WinRAR installed; any existing licence is preserved.' -ForegroundColor Yellow
         }
-    }
+    } 'WinRAR installed; any supplied licence copied and checked.'
     Step '3. Disable IE Enhanced Security Configuration (Server)' {
         foreach ($part in @('{A509B1A7-37EF-4b3f-8CFC-4F3A74704073}','{A509B1A8-37EF-4b3f-8CFC-4F3A74704073}')) {
             $key = "HKLM:\SOFTWARE\Microsoft\Active Setup\Installed Components\$part"
             if (Test-Path $key) { Set-ItemProperty -Path $key -Name IsInstalled -Value 0 }
         }
-    }
+    } 'Internet Explorer enhanced security disabled.'
     Step '4. UK time zone' {
         Set-TimeZone -Id 'GMT Standard Time'
         if ((Get-TimeZone).Id -ne 'GMT Standard Time') { throw 'UK time zone was not applied' }
-    }
+    } 'UK time zone set.'
     Step '5. Show system tray icons (legacy Explorer setting)' {
         Dword 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer' 'EnableAutoTray' 0
-    }
+    } 'Preference to show all system tray icons saved.'
     Step '6. Automatic fix for blurry applications (user preference)' {
         Dword 'HKCU:\Control Panel\Desktop' 'EnablePerProcessSystemDPI' 1
         Dword 'HKCU:\Control Panel\Desktop' 'DisableAutomaticDpiScaling' 0
-    }
+    } 'Blurry-app scaling preferences saved.'
     Step '7. High Performance power plan' {
         $guid = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
         $plans = (powercfg.exe /L | Out-String)
@@ -109,13 +116,13 @@ try {
         }
         powercfg.exe /S $guid
         if ($LASTEXITCODE -ne 0) { throw 'Could not activate High Performance power plan' }
-    }
+    } 'High Performance power plan set.'
     Step '8. Never turn off display or sleep (AC/DC)' {
         foreach ($arg in @('monitor-timeout-ac','monitor-timeout-dc','standby-timeout-ac','standby-timeout-dc')) {
             powercfg.exe /change $arg 0
             if ($LASTEXITCODE -ne 0) { throw "powercfg failed: $arg" }
         }
-    }
+    } 'Screen timeout and sleep set to Never.'
     Step '9. Start menu: full app list, no recent apps, no Jump Lists' {
         $advanced = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
         Dword $advanced 'Start_ShowApps' 1
@@ -128,7 +135,7 @@ try {
         Dword 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer' 'ShowFrequent' 0
         # Enforce no Recently added section after sign-in. The Settings control becomes greyed out.
         Dword 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'HideRecentlyAddedApps' 1
-    }
+    } 'Start menu app list enabled; recent apps and items hidden.'
     Step '10. Empty Start tiles using Server 2022 layout policy' {
         $layout = Join-Path $root 'Layout.xml'
         $policyBackup = Join-Path $root 'ExplorerPolicy-before-setup.reg'
@@ -167,31 +174,31 @@ try {
         Ensure-SetupRegistryKey -Path $policy
         New-ItemProperty -Path $policy -Name StartLayoutFile -Value $layout -PropertyType String -Force | Out-Null
         Dword $policy 'LockedStartLayout' 1
-    }
+    } 'Empty Start tile layout saved; sign out and back in to apply it.'
     Step '11-12. Chrome in layout; taskbar order and Edge cleanup are manual' {
         # The layout policy above includes Chrome. Windows may retain existing user pins,
         # so never claim that Chrome is first or that Edge is removed automatically.
         Write-Host 'Chrome included in layout. Existing user pins/order are not changed forcibly.' -ForegroundColor Yellow
-    }
+    } 'Chrome added to the taskbar layout; icon order and removing Edge still need manual changes.'
     Step '13. Network discovery and file/printer sharing for active network profiles' {
         Enable-VpsNetworkSharing
-    }
+    } 'Network discovery and file/printer sharing enabled for active network profiles.'
     Step '14. Disable app and toast notifications' {
         Dword 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications' 'ToastEnabled' 0
         Dword 'HKCU:\Software\Policies\Microsoft\Windows\CurrentVersion\PushNotifications' 'NoToastApplicationNotification' 1
         Dword 'HKCU:\Software\Policies\Microsoft\Windows\CurrentVersion\PushNotifications' 'NoToastApplicationNotificationOnLockScreen' 1
         Dword 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SubscribedContent-338389Enabled' 0
         Dword 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SubscribedContent-310093Enabled' 0
-    }
+    } 'App and toast notification preferences disabled.'
     Step '15. Chrome default browser' {
         $state = Set-VpsChromeDefaults -Root $root
         $script:stepResult = $state.Status
         $script:stepNotes = $state.Notes
         Write-Host $state.Notes -ForegroundColor Yellow
-    }
+    } 'Google Chrome is the current HTTP/HTTPS browser; defaults for new profiles also saved.'
     Step '16. Disable optional consumer startup services' {
         Disable-VpsOptionalServices -Root $root
-    }
+    } 'Optional consumer services checked and disabled where safe; missing or busy services skipped.'
     Step '17. Daily Storage Sense and Windows update/temp cleanup' {
         $state = Enable-VpsStorageCleanup -Root $root -SourceDirectory $PSScriptRoot
         if (-not $state.StorageSenseAvailable) {
@@ -200,9 +207,17 @@ try {
         } else {
             $script:stepNotes = 'Daily Storage Sense enabled; Windows cleanup task at 03:30 local time.'
         }
+    } 'Daily Storage Sense enabled; Windows update and temporary-file cleanup scheduled for 03:30.'
+    Step '18. Open Massgrave menu for manual activation' {
+        $state = Open-VpsActivationMenu
+        $script:stepResult = $state.Status
+        $script:stepNotes = $state.Notes
+    } 'Massgrave window launched for manual edition conversion and activation.'
+    Write-Host "`nWHAT WAS DONE" -ForegroundColor Cyan
+    foreach ($line in Get-VpsSetupSummaryLines -Results $results.ToArray()) {
+        $colour = if ($line.StartsWith('FAILED:')) { 'Red' } elseif ($line.StartsWith('Needs your action:') -or $line.StartsWith('Skipped:')) { 'Yellow' } else { 'Green' }
+        Write-Host $line -ForegroundColor $colour
     }
-    Write-Host "`n=== SETUP RESULTS ===" -ForegroundColor Cyan
-    $results | Format-Table -AutoSize
     $failed = @($results | Where-Object { $_.Result -eq 'FAILED' })
     if ($failed.Count -gt 0) {
         Write-Host "`nFAILURE DETAILS" -ForegroundColor Red
@@ -212,7 +227,7 @@ try {
     Write-Host 'Sign out and sign in for Start policy to apply; some settings require reboot.' -ForegroundColor Yellow
     Write-Host 'The taskbar icon order / unpinning Edge remain manual.' -ForegroundColor Yellow
     Write-Host 'Sharing includes active Public profiles; existing rule address/port/endpoint filters are preserved.' -ForegroundColor Yellow
-    if (@($results | Where-Object { $_.Result -eq 'Needs action' }).Count -gt 0) {
+    if (@($results | Where-Object { $_.Step -eq '15. Chrome default browser' -and $_.Result -eq 'Needs action' }).Count -gt 0) {
         Write-Host 'ACTION: In Default apps, select Google Chrome under Web browser.' -ForegroundColor Yellow
     }
     $results | Export-Csv -LiteralPath (Join-Path $logDir ('Results-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.csv')) -NoTypeInformation
