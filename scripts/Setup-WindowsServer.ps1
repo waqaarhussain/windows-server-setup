@@ -41,13 +41,16 @@ function Step([string]$name, [scriptblock]$do, [string]$summary) {
 }
 function DownloadSigned([string]$url,[string]$to,[string]$publisherRegex) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Invoke-WebRequest -Uri $url -OutFile $to -UseBasicParsing -MaximumRedirection 5
+    Write-Host "Downloading $(Split-Path $to -Leaf)..."
+    Invoke-WebRequest -Uri $url -OutFile $to -UseBasicParsing -MaximumRedirection 5 -TimeoutSec 300
+    Write-Host 'Download finished. Checking the vendor signature; Windows certificate checks may take a moment.'
     $sig = Get-AuthenticodeSignature -FilePath $to
     if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch $publisherRegex) {
         throw "Unexpected or invalid vendor signature for $to ($($sig.Status), $($sig.SignerCertificate.Subject))"
     }
 }
 function MustExitZero([string]$exe,[string[]]$arguments,[int[]]$allowed=@(0)) {
+    Write-Host "Running $(Split-Path $exe -Leaf); waiting for it to finish..."
     $p = Start-Process -FilePath $exe -ArgumentList $arguments -Wait -PassThru
     if ($p.ExitCode -notin $allowed) { throw "$exe exited with $($p.ExitCode)" }
 }
@@ -97,7 +100,7 @@ try {
     Step '2a. OneDrive with online-only defaults and manual sign-in' {
         Set-VpsOneDrivePreferences
         Install-VpsOneDrive -WorkDirectory $workDir
-    } 'OneDrive installed or already up to date; Files On-Demand enabled, automatic sign-in and new folder backup blocked.'
+    } 'OneDrive installed or existing installation kept; Files On-Demand enabled, automatic sign-in and new folder backup blocked.'
     Step '3. Disable IE Enhanced Security Configuration (Server)' {
         foreach ($part in @('{A509B1A7-37EF-4b3f-8CFC-4F3A74704073}','{A509B1A8-37EF-4b3f-8CFC-4F3A74704073}')) {
             $key = "HKLM:\SOFTWARE\Microsoft\Active Setup\Installed Components\$part"

@@ -30,7 +30,7 @@ if ($storage.ConfigStorageSenseDownloadsCleanupThreshold -ne 0 -or $storage.Conf
 $script:Writes = @{}
 $script:Removed = @()
 $script:Installed = $false
-$script:ExistingVersion = '26.100.1000.1'
+$script:Downloads = 0
 $script:Installs = 0
 function Dword { param($Path,$Name,$Value) $script:Writes["$Path/$Name"] = $Value }
 function Remove-ItemProperty { [CmdletBinding()]param($LiteralPath,$Name) $script:Removed += $Name }
@@ -42,12 +42,8 @@ function Test-Path {
 }
 function DownloadSigned {
     param($url,$to,$publisherRegex)
+    $script:Downloads++
     if ($url -ne 'https://go.microsoft.com/fwlink/?linkid=844652' -or $publisherRegex -ne 'O=Microsoft Corporation') { throw 'OneDrive download did not require Microsoft signature verification.' }
-}
-function Get-Item {
-    [CmdletBinding()]param($LiteralPath)
-    $version = if ($LiteralPath -like '*OneDriveSetup.exe') { '26.200.1000.1' } else { $script:ExistingVersion }
-    [pscustomobject]@{ VersionInfo=[pscustomobject]@{ FileVersion=$version } }
 }
 function MustExitZero {
     param($exe,$arguments,$allowed)
@@ -63,9 +59,12 @@ foreach ($name in @('FilesOnDemandEnabled','DehydrateSyncedTeamSites','KFMBlockO
 if ($script:Writes["$key/DisableAutoConfig"] -ne 3 -or $script:Writes["$key/SilentAccountConfig"] -ne 0) { throw 'Automatic sign-in was not prevented.' }
 if ($script:Removed -notcontains 'KFMOptInWithWizard' -or $script:Removed -notcontains 'KFMSilentOptIn') { throw 'Conflicting automatic-backup policies were not cleared.' }
 if ($script:Writes['HKLM:\SYSTEM\CurrentControlSet\Services\CldFlt/Start'] -ne 2) { throw 'Files On-Demand driver startup was not enabled.' }
+$script:Installed = $true
 Install-VpsOneDrive -WorkDirectory $env:TEMP
-if ($script:Installs -ne 1) { throw 'OneDrive was not installed.' }
-$script:ExistingVersion = '26.300.1000.1'
+if ($script:Installs -ne 0 -or $script:Downloads -ne 0) { throw 'Existing OneDrive triggered a redundant download/install.' }
+$script:Installed = $false
 Install-VpsOneDrive -WorkDirectory $env:TEMP
-if ($script:Installs -ne 1) { throw 'Newer OneDrive was unnecessarily reinstalled/downgraded.' }
-Write-Host 'PASS: Explorer/Chrome pins, activation note, daily one-day cloud cleanup, protected folders, signed OneDrive download, no automatic sign-in and newer-version preservation.'
+if ($script:Installs -ne 1 -or $script:Downloads -ne 1) { throw 'Missing OneDrive was not downloaded and installed.' }
+Install-VpsOneDrive -WorkDirectory $env:TEMP
+if ($script:Installs -ne 1 -or $script:Downloads -ne 1) { throw 'Repeated setup downloaded or reinstalled OneDrive.' }
+Write-Host 'PASS: Explorer/Chrome pins, activation note, daily one-day cloud cleanup, protected folders, signed OneDrive download, no automatic sign-in and installed-client network bypass.'

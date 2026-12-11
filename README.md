@@ -24,7 +24,7 @@ The bootstrap starts the verified setup script in a child Windows PowerShell pro
 | Administrator password | Prompts twice with `*` masking; changes the built-in local Administrator password without requiring the old password. Leave the first prompt blank to keep it |
 | Massgrave | Opens the full interactive menu using Method 1, `irm https://get.activated.win \| iex`; edition conversion and activation are manual |
 | Activation note | Saves `Windows Activate.txt` on the current user Desktop with the Massgrave command and restart instructions |
-| OneDrive | Downloads the current Microsoft x64 installer, verifies its signature and installs silently; keeps an existing same/newer version. Enables Files On-Demand, blocks automatic sign-in and new known-folder backup |
+| OneDrive | Checks for an existing client before downloading; keeps it and its normal updater. If missing, downloads the current Microsoft x64 installer, verifies its signature and installs silently. Enables Files On-Demand, blocks automatic sign-in and new known-folder backup |
 | Chrome | Installs the stable x64 enterprise MSI from Google and checks its Authenticode signature |
 | WinRAR | Finds the English stable x64 release on RARLAB, checks its signature, installs silently, optionally applies a local licence |
 | IE Enhanced Security | Disables the Administrator and user registry settings |
@@ -92,7 +92,7 @@ Skipping the download still allows an automatically detected local licence. With
 
 The layout previously used `PinListPlacement="Replace"` with only Chrome, which removed the default File Explorer pin after sign-in. It now explicitly includes `Microsoft.Windows.Explorer` followed by Chrome. Sign out and back in, or reboot, after rerunning setup. Existing user-added pins may remain; this does not reset the entire user taskbar.
 
-OneDrive uses the current x64 installer linked by Microsoft, verifies the Microsoft Authenticode signature, and runs `/allusers /silent` where installation is needed. A same/newer installed client is kept. Setup does not sign in, unlink existing accounts, or move files. Automatic account configuration is blocked for personal and work credentials. Existing signed-in accounts are preserved. OneDrive's regular updates remain enabled.
+OneDrive uses the current x64 installer linked by Microsoft, verifies the Microsoft Authenticode signature, and runs `/allusers /silent` where installation is needed. Existing per-user or per-machine clients are detected before any installer download or signature check, and are kept. Their normal OneDrive updater handles updates. Setup does not check their version against a fresh download. Setup does not sign in, unlink existing accounts, or move files. Automatic account configuration is blocked for personal and work credentials. Existing signed-in accounts are preserved. OneDrive's regular updates remain enabled.
 
 Files On-Demand is enabled with the Windows Cloud Files Filter Driver set to automatic startup. New Desktop/Documents/Pictures backup is blocked; existing backups and existing pinned files are not undone. New cloud files appear online-only after you sign in manually. Opening a file downloads it temporarily, and files placed into the sync folder can upload. The sync client cannot promise zero disk use or permanent connectivity. Where Storage Sense is available, daily cleanup returns unused, unpinned cloud-backed files to online-only after one day without opening them. Cloud copies are retained. Domain policy can override local settings.
 

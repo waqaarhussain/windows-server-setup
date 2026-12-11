@@ -57,26 +57,23 @@ function Set-VpsAdministratorPassword {
 }
 
 function Install-VpsOneDrive([string]$WorkDirectory) {
-    $installer = Join-Path $WorkDirectory 'OneDriveSetup.exe'
-    DownloadSigned 'https://go.microsoft.com/fwlink/?linkid=844652' $installer 'O=Microsoft Corporation'
     $candidates = @(
         (Join-Path $env:ProgramFiles 'Microsoft OneDrive\OneDrive.exe'),
         (Join-Path ${env:ProgramFiles(x86)} 'Microsoft OneDrive\OneDrive.exe'),
         (Join-Path $env:LOCALAPPDATA 'Microsoft\OneDrive\OneDrive.exe')
     )
-    $targetVersion = $null
-    $targetText = [regex]::Match((Get-Item -LiteralPath $installer).VersionInfo.FileVersion, '\d+\.\d+\.\d+\.\d+').Value
-    if ([version]::TryParse($targetText, [ref]$targetVersion)) {
-        foreach ($candidate in $candidates) {
-            if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
-            $installedVersion = $null
-            $installedText = [regex]::Match((Get-Item -LiteralPath $candidate).VersionInfo.FileVersion, '\d+\.\d+\.\d+\.\d+').Value
-            if ([version]::TryParse($installedText, [ref]$installedVersion) -and $installedVersion -ge $targetVersion) {
-                Write-Host "OneDrive $installedVersion is already installed; Microsoft download is $targetVersion. Existing installation kept."
-                return
-            }
+    # Detect both per-machine and per-user clients before any network or signature work.
+    # OneDrive's own updater maintains an existing installation.
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+            Write-Host "OneDrive is already installed: $candidate. Skipping download and installation; no sign-in is required."
+            return
         }
     }
+    $installer = Join-Path $WorkDirectory 'OneDriveSetup.exe'
+    Write-Host 'OneDrive is not installed. Downloading the current Microsoft installer.'
+    DownloadSigned 'https://go.microsoft.com/fwlink/?linkid=844652' $installer 'O=Microsoft Corporation'
+    Write-Host 'Installing OneDrive silently. No sign-in is required.'
     MustExitZero $installer @('/allusers','/silent') @(0,3010)
     if (@($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }).Count -eq 0) {
         throw 'OneDrive installer finished but OneDrive.exe was not found.'

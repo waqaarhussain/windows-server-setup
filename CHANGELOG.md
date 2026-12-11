@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2, 2026-12-11
+
+- Detect installed OneDrive clients before downloading an installer or checking its signature. Keep existing clients and their normal automatic updater; manual sign-in is not required to finish setup.
+- Show installer download, signature-check and execution phases; add a 300-second web request timeout.
+- Verify that existing-client and repeated runs perform no OneDrive download or installation.
+
 ## 0.4.1, 2026-12-11
 
 - Disable automatic Server Manager launch at sign-in using the documented DoNotOpenAtLogon policy. Server Manager remains available manually. No Server Tools menu is added.
