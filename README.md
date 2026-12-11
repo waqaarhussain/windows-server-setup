@@ -20,6 +20,7 @@ The bootstrap starts the verified setup script in a child Windows PowerShell pro
 
 | Item | Behaviour |
 | --- | --- |
+| Sign-in | Prevents Server Manager opening automatically at sign-in; it remains available to open manually |
 | Administrator password | Prompts twice with `*` masking; changes the built-in local Administrator password without requiring the old password. Leave the first prompt blank to keep it |
 | Massgrave | Opens the full interactive menu using Method 1, `irm https://get.activated.win \| iex`; edition conversion and activation are manual |
 | Activation note | Saves `Windows Activate.txt` on the current user Desktop with the Massgrave command and restart instructions |

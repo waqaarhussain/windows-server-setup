@@ -63,6 +63,9 @@ try {
         $note = Write-VpsActivationNote
         Write-Host "Activation command saved: $note"
     } 'Windows Activate.txt saved on your Desktop with the Massgrave command for use after a restart.'
+    Step '0b. Stop Server Manager opening at sign-in' {
+        Dword 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Server\ServerManager' 'DoNotOpenAtLogon' 1
+    } 'Server Manager automatic opening at sign-in disabled.'
     Step '1. Chrome Stable (English)' {
         $file = Join-Path $workDir 'chrome.msi'
         DownloadSigned 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi' $file 'Google'

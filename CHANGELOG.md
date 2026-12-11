@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1, 2026-12-11
+
+- Disable automatic Server Manager launch at sign-in using the documented DoNotOpenAtLogon policy. Server Manager remains available manually. No Server Tools menu is added.
+
 ## 0.4.0, 2026-12-10
 
 - Include File Explorer explicitly in the replacement taskbar layout alongside Chrome so it is not removed after sign-in.
